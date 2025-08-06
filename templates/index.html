@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>HelloWorld</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+    }
+    form {
+      margin-bottom: 30px;
+    }
+    .product-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+    .product-card {
+      width: 250px;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      transition: transform 0.2s ease;
+      display: flex;
+      flex-direction: column;
+    }
+    .product-card:hover {
+      transform: translateY(-5px);
+    }
+    .product-image-main {
+      width: 150px;      /* уменьшенный размер */
+      height: 150px;     /* уменьшенный размер */
+      object-fit: cover;
+      border-radius: 8px 8px 0 0;
+      border-bottom: 1px solid #ddd;
+      margin: 10px auto 0 auto;
+      display: block;
+    }
+    .product-thumbnails {
+      display: flex;
+      justify-content: center;
+      gap: 5px;
+      margin: 5px 0 10px;
+    }
+    .product-thumbnail {
+      width: 40px;       /* уменьшенный размер миниатюр */
+      height: 40px;
+      object-fit: cover;
+      border: 2px solid transparent;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+    .product-thumbnail.active {
+      border-color: #007bff;
+    }
+    .product-details {
+      padding: 15px;
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: center;
+    }
+    .product-title {
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+    .product-price {
+      color: #28a745;
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+    .product-description {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 15px;
+      flex-grow: 1;
+    }
+    .product-button {
+      background-color: #007bff;
+      color: white;
+      padding: 8px 12px;
+      border-radius: 5px;
+      font-size: 14px;
+      border: none;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+      user-select: none;
+    }
+    .product-button:hover {
+      background-color: #0056b3;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>🛒 Каталог товаров Geeks</h1>
+
+  <input type="text" id="search-input" placeholder="🔍 Поиск товара..." style="width: 100%; padding: 10px; margin-bottom: 10px; font-size: 1.2em;">
+  <div id="search-results" style="border: 1px solid #ddd; max-height: 300px; overflow-y: auto; margin-bottom: 20px;"></div>
+
+  <!-- Форма фильтра -->
+  <form method="get">
+    {{ product_filter.form.as_p }}
+    <button type="submit">Поиск</button>
+  </form>
+
+  <!-- Кнопка корзина -->
+  <p><a href="{% url 'cart' %}" style="font-size: 18px; text-decoration:none; color:#007bff;">🛒 Перейти в корзину</a></p>
+
+  <!-- Карточки товаров -->
+  <div class="product-container" id="product-list">
+    {% for product in product_filter.qs %}
+    <div class="product-card" data-product-id="{{ product.id }}">
+      <!-- Главное изображение -->
+      <img class="product-image-main" 
+           src="{% if product.images.all.exists %}{{ product.images.first.image.url }}{% else %}https://via.placeholder.com/150?text=Нет+изображения{% endif %}" 
+           alt="{{ product.title }}">
+
+      <!-- Миниатюры -->
+      <div class="product-thumbnails">
+        {% if product.images.all.exists %}
+          {% for img in product.images.all %}
+            <img src="{{ img.image.url }}" class="product-thumbnail {% if forloop.first %}active{% endif %}" alt="Фото {{ forloop.counter }}" data-product-id="{{ product.id }}">
+          {% endfor %}
+        {% else %}
+          <img src="https://via.placeholder.com/40?text=Нет" class="product-thumbnail active" alt="Нет изображений">
+        {% endif %}
+      </div>
+
+      <div class="product-details">
+        <div class="product-title">{{ product.title }}</div>
+        <div class="product-price">{{ product.price }} сом</div>
+        <div class="product-description">{{ product.description|truncatewords:15 }}</div>
+
+        <form method="post" action="{% url 'add_to_cart' product.id %}">
+          {% csrf_token %}
+          <button type="submit" class="product-button">Купить</button>
+        </form>
+      </div>
+    </div>
+    {% empty %}
+      <p>Товары не найдены.</p>
+    {% endfor %}
+  </div>
+
+  <script>
+    // Переключение изображений в карточках товаров
+    document.querySelectorAll('.product-card').forEach(card => {
+      const mainImg = card.querySelector('.product-image-main');
+      const thumbnails = card.querySelectorAll('.product-thumbnail');
+
+      thumbnails.forEach(thumb => {
+        thumb.addEventListener('click', () => {
+          mainImg.src = thumb.src;
+          thumbnails.forEach(t => t.classList.remove('active'));
+          thumb.classList.add('active');
+        });
+      });
+    });
+
+    // Live search
+    const searchInput = document.getElementById('search-input');
+    const resultsContainer = document.getElementById('search-results');
+
+    searchInput.addEventListener('input', function() {
+      const query = this.value.trim();
+      if (query.length === 0) {
+        resultsContainer.innerHTML = '';
+        return;
+      }
+
+      fetch("{% url 'live_search' %}?q=" + encodeURIComponent(query))
+        .then(response => response.json())
+        .then(data => {
+          if (data.results.length === 0) {
+            resultsContainer.innerHTML = '<p style="padding:10px;">Ничего не найдено.</p>';
+            return;
+          }
+          let html = '';
+          data.results.forEach(item => {
+            html += `<div style="padding:10px; border-bottom:1px solid #eee;">
+                      <a href="/product/${item.id}/" style="text-decoration:none; color:#007bff;">
+                        ${item.name} — ${item.price} сом
+                      </a>
+                    </div>`;
+          });
+          resultsContainer.innerHTML = html;
+        })
+        .catch(error => {
+          console.error('Live search error:', error);
+          resultsContainer.innerHTML = '<p style="padding:10px; color:red;">Ошибка загрузки результатов.</p>';
+        });
+    });
+  </script>
+</body>
+</html>

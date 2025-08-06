@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Корзина</title>
+  <style>
+    /* Стили по желанию */
+  </style>
+</head>
+<body>
+  <h1>Ваша корзина</h1>
+
+  {% if cart_items %}
+  <table>
+    <thead>
+      <tr>
+        <th>Товар</th>
+        <th>Количество</th>
+        <th>Цена за шт.</th>
+        <th>Итого</th>
+        <th>Удалить</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in cart_items %}
+      <tr>
+        <td>{{ item.product.title }}</td>
+        <td>{{ item.quantity }}</td>
+        <td>{{ item.product.price }} сом</td>
+        <td>{{ item.total }} сом</td>
+        <td>
+          <form method="post" action="{% url 'remove_from_cart' item.product.id %}">
+            {% csrf_token %}
+            <button type="submit">Удалить</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p><strong>Общая сумма: {{ total_price }} сом</strong></p>
+  <form method="post" action="{% url 'checkout' %}">
+    {% csrf_token %}
+    <button type="submit">Оформить заказ</button>
+  </form>
+
+  {% else %}
+  <p>Ваша корзина пуста.</p>
+  {% endif %}
+
+  <p><a href="{% url 'index' %}">← Вернуться к товарам</a></p>
+</body>
+</html>
